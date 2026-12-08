@@ -1027,6 +1027,7 @@ class Expense(models.Model):
         KIRA = "kira", "Kira"
         FATURA = "fatura", "Elektrik / Su / İnternet"
         MAAS = "maas", "Maaş"
+        PRIM = "prim", "Prim"
         VERGI = "vergi", "Vergi / Resmi"
         DIGER = "diger", "Diğer"
 

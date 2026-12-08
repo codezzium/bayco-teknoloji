@@ -5,7 +5,7 @@
 {% block content %}
 {% with name=person.get_full_name|default:person.username %}
 <div class="flex items-center gap-2 text-sm mb-5" style="color:var(--muted)">
-  <a href="{% url 'stock:reports' %}?donem={{ period }}" class="hover:text-white">Raporlar</a>
+  <a href="{% url 'stock:reports' %}?{{ period_qs }}" class="hover:text-white">Raporlar</a>
   <span>/</span><span style="color:var(--ink)">{{ name }}</span>
 </div>
 
@@ -16,9 +16,7 @@
   </div>
   <div class="flex flex-wrap items-center gap-2">
     {% include "stock/partials/staff_picker.html" with selected=person.pk %}
-    {% for key, item in periods.items %}
-    <a href="?donem={{ key }}" class="filter-chip {% if period == key %}active{% endif %}">{{ item.0 }}</a>
-    {% endfor %}
+    {% include "stock/partials/period_filter.html" %}
   </div>
 </div>
 

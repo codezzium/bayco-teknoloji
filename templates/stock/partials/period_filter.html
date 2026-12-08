@@ -1,0 +1,15 @@
+{% comment %} Rapor dönemi seçimi: hazır çipler + elle tarih aralığı.
+   Tarih kutuları her zaman geçerli dönemi gösterir; değiştirip "Uygula"ya
+   basınca ?baslangic=&bitis= ile özel aralık açılır (çiplere üstün gelir).
+   Parametreler: periods, period, start, end. {% endcomment %}
+{% for key, item in periods.items %}
+<a href="?donem={{ key }}" class="filter-chip {% if period == key %}active{% endif %}">{{ item.0 }}</a>
+{% endfor %}
+<form method="get" class="flex flex-wrap items-center gap-2" aria-label="Tarih aralığı">
+  <input type="date" name="baslangic" value="{{ start|date:'Y-m-d' }}" class="input"
+         style="width:auto;padding:8px 12px;color-scheme:dark" aria-label="Başlangıç tarihi" required>
+  <span style="color:var(--muted)">—</span>
+  <input type="date" name="bitis" value="{{ end|date:'Y-m-d' }}" class="input"
+         style="width:auto;padding:8px 12px;color-scheme:dark" aria-label="Bitiş tarihi" required>
+  <button type="submit" class="filter-chip {% if period == 'ozel' %}active{% endif %}">Uygula</button>
+</form>

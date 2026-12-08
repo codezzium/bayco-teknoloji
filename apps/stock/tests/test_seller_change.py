@@ -441,6 +441,46 @@ class StaffReportTests(SellerTestCase):
         response = self.client.get(reverse("staff:list"))
         self.assertContains(response, "1 fiş · 1 cihaz · 2 aksesuar")
 
+    def test_custom_date_range(self):
+        from datetime import timedelta
+
+        self.client.force_login(self.patron)
+        url = reverse("stock:reports")
+        ali_url = reverse("stock:staff_report", kwargs={"pk": self.ali.pk})
+        day = self.today.isoformat()
+        qs = f"baslangic={day}&amp;bitis={day}"
+
+        response = self.client.get(url, {"baslangic": day, "bitis": day})
+        self.assertEqual((response.context["period"], response.context["start"],
+                          response.context["end"]), ("ozel", self.today, self.today))
+        self.assertContains(response, f'name="baslangic" value="{day}"')
+        # Personel raporuna geçerken özel aralık taşınır.
+        self.assertContains(response, f"{ali_url}?{qs}")
+        self.assertEqual(response.context["totals"]["revenue"],
+                         rpt.net_profit(self.today, self.today)["revenue"])
+
+        response = self.client.get(ali_url, {"baslangic": day, "bitis": day})
+        self.assertEqual(response.context["summary"]["revenue"], TL("18800.00"))
+        self.assertContains(response, f"{url}?{qs}")
+
+        # Bugünü dışarıda bırakan aralık: satış görünmez.
+        past = self.today - timedelta(days=10)
+        response = self.client.get(ali_url, {"baslangic": past.isoformat(),
+                                             "bitis": (past + timedelta(days=1)).isoformat()})
+        self.assertEqual(response.context["summary"]["revenue"], TL("0.00"))
+
+        # Ters girilen aralık düzeltilir; tek uç girilirse diğeri tamamlanır.
+        response = self.client.get(url, {"baslangic": day, "bitis": past.isoformat()})
+        self.assertEqual((response.context["start"], response.context["end"]),
+                         (past, self.today))
+        response = self.client.get(url, {"baslangic": past.isoformat()})
+        self.assertEqual((response.context["start"], response.context["end"]),
+                         (past, self.today))
+
+        # Geçersiz tarih yok sayılır, varsayılan döneme düşer.
+        response = self.client.get(url, {"baslangic": "2026-02-30"})
+        self.assertEqual(response.context["period"], "30g")
+
     def test_activity_log_shows_only_sales_summary_for_selected_person(self):
         self.client.force_login(self.patron)
         response = self.client.get(reverse("staff:logs"), {"kullanici": self.ayse.pk},

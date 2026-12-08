@@ -1,11 +1,13 @@
 """Stok genel bakışı ve raporlar."""
 
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from .. import reports as rpt
 from .base import access_required, can_see_money, has_access, panel_required
@@ -19,15 +21,46 @@ PERIODS = {
 }
 
 
+def _parse_day(value):
+    try:
+        return parse_date(value or "")
+    except ValueError:  # 2026-02-30 gibi biçimi doğru ama geçersiz tarih
+        return None
+
+
 def _period(request):
-    key = request.GET.get("donem", "30g")
+    """Rapor dönemi: hazır çiplerden biri (?donem=) ya da elle girilen tarih
+    aralığı (?baslangic=&bitis=). Tarih girilmişse çipe üstün gelir."""
     today = timezone.localdate()
+    start = _parse_day(request.GET.get("baslangic"))
+    end = _parse_day(request.GET.get("bitis"))
+    if start or end:
+        start, end = start or end, end or today
+        if start > end:
+            start, end = end, start
+        return "ozel", start, end
+
+    key = request.GET.get("donem", "30g")
+    if key not in PERIODS:
+        key = "30g"
     if key == "ay":
         return key, today.replace(day=1), today
     if key == "yil":
         return key, today.replace(month=1, day=1), today
-    label, days = PERIODS.get(key, PERIODS["30g"])
+    label, days = PERIODS[key]
     return key, today - timedelta(days=days), today
+
+
+def _period_context(request):
+    """Dönem bilgisi + raporlar arası bağlantılarda taşınacak sorgu metni
+    (personel raporuna geçerken özel aralık kaybolmasın)."""
+    key, start, end = _period(request)
+    if key == "ozel":
+        qs = urlencode({"baslangic": start.isoformat(), "bitis": end.isoformat()})
+    else:
+        qs = urlencode({"donem": key})
+    return {"period": key, "periods": PERIODS, "start": start, "end": end,
+            "period_qs": qs}
 
 
 def _report_people():
@@ -63,12 +96,11 @@ def overview(request):
 def reports(request):
     from apps.service import reports as service_rpt
 
-    key, start, end = _period(request)
+    period = _period_context(request)
+    start, end = period["start"], period["end"]
     return render(request, "stock/reports.html", {
+        **period,
         "active": "rapor",
-        "period": key,
-        "periods": PERIODS,
-        "start": start, "end": end,
         "totals": rpt.net_profit(start, end),
         "capital": rpt.stock_capital(),
         "turnover": rpt.turnover(start, end),
@@ -94,13 +126,13 @@ def staff_report(request, pk):
     tablosundan açılır); Patron'a Personel sayfasından da bağlantı verilir.
     """
     person = get_object_or_404(get_user_model(), pk=pk)
-    key, start, end = _period(request)
+    period = _period_context(request)
+    start, end = period["start"], period["end"]
     return render(request, "stock/staff_report.html", {
+        **period,
         "active": "rapor",
         "person": person,
         "people": _report_people(),
-        "period": key, "periods": PERIODS,
-        "start": start, "end": end,
         "summary": rpt.staff_sales_summary(start, end, person),
         "breakdown": rpt.staff_breakdown(start, end, person),
         "top_models": rpt.top_models(start, end, cashier=person),

@@ -124,6 +124,10 @@ class ScreenTestCase(TestCase):
             reverse("stock:reports") + "?donem=yil",
             reverse("stock:staff_report", kwargs={"pk": self.patron.pk}),
             reverse("stock:staff_report", kwargs={"pk": self.personel.pk}) + "?donem=yil",
+            reverse("stock:reports") + "?baslangic=2026-01-01&bitis=2026-01-31",
+            reverse("stock:reports") + "?baslangic=2026-02-30&bitis=xyz",  # geçersiz → varsayılan
+            reverse("stock:staff_report", kwargs={"pk": self.patron.pk})
+            + "?baslangic=2026-03-31&bitis=2026-03-01",  # ters aralık
         ]
 
     def expense_urls(self):
